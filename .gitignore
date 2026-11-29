@@ -1,3 +1,14 @@
-__pycache__/
+# ChromaDB persistent storage
+**/chromadbStorage/
 
+# Environment variables
 .env
+.env.*
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/

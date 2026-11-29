@@ -36,9 +36,9 @@ for doc in documents:
 
 
 
-chroma = chromadb.Client()
+chroma = chromadb.PersistentClient(path="./chromadbStorage")
 
-zorvex_collection = chroma.create_collection( 
+zorvex_collection = chroma.get_or_create_collection( 
     name = "zorvex_technology",
     configuration={
         "hnsw": {
@@ -48,7 +48,7 @@ zorvex_collection = chroma.create_collection(
 )
 
 
-zorvex_collection.add(
+zorvex_collection.upsert(
     ids = ids,
     documents = documents,
     embeddings = embeddings
