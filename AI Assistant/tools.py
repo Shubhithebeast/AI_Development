@@ -3,7 +3,7 @@ import os
 from datetime import datetime
 import requests
 from utilities.utilities import log
-
+from RAG import search
 
 TOOL_FILE = os.path.join(os.path.dirname(__file__), "./files/todos.json")
 
@@ -85,6 +85,28 @@ def complete_todo(number):
     save_todos(todos)
 
     return f"Task '{todos[number - 1]['task']}' marked as completed"
+
+
+def search_knowledge_base(query):
+    results = search(query, top_k=2)
+    
+    log(f"Search results for query '{query}'")
+    for result in results:
+        log(f"  {result['score']:.2f} : {result['source']} #{result['chunk_id']}")
+
+    blocks = []
+    
+    for result in results:
+        sourceFilename = result['source']
+        chunkId = result['chunk_id']
+        chunkText = result['text']
+        
+        header = f"[{sourceFilename} #{chunkId}]"
+        block  = f"{header}\n{chunkText}"
+        blocks.append(block)
+
+    return "\n\n".join(blocks)
+    
 
 TOOLS =[
     {
@@ -170,6 +192,23 @@ TOOLS =[
                 "required": ["number"]
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_knowledge_base",
+            "description": "Searches the organization knowledge base: leave, travel, and other policies. Use it for any relevant queries and return the top relevant matching results",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {
+                        "type": "string",
+                        "description": "The user's question, rewritten as short, concise query. The query to search for"
+                    }
+                },
+                "required": ["query"]
+            }
+        }
     }
 ]
 
@@ -179,7 +218,8 @@ function_name_to_function_map ={
     "get_city": get_city,
     "add_todo": add_todo,
     "list_todos": list_todos,
-    "complete_todo": complete_todo
+    "complete_todo": complete_todo,
+    "search_knowledge_base": search_knowledge_base
 }
 
 
