@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 import os
 from utilities.utilities import log
 from types import SimpleNamespace
+from memory import list_chats, load_chat, save_chat
 
 
 load_dotenv()
@@ -19,7 +20,7 @@ messages = []
 
 MAX_STEPS = 5
 
-messages.append({
+SYSTEM_MESSAGE ={
     "role": "system",
     "content": (
         "You are a helpful, humble assistant for Zorvex Technologies employees. "
@@ -36,7 +37,10 @@ messages.append({
         "I could not find this in the knowledge base. "
         "Keep answers under 100 words."
     )
-})
+}
+
+messages = [SYSTEM_MESSAGE]
+chat_file_path = None
 
 def stream_chat(history):
     full_response = ""
@@ -97,6 +101,8 @@ def stream_chat(history):
     
 
  # it coverts collected tool calls into a payload suitable for the assistant message
+
+
 def build_tool_calls_payload(tool_calls):
     payload = []
     for tool_call in tool_calls:
@@ -111,6 +117,29 @@ def build_tool_calls_payload(tool_calls):
     return payload
     
     
+existing_chats = list_chats()
+
+if existing_chats:
+    last_chat = existing_chats[0]
+    answer = input("Do you want to continue the last chat? (y/n): ")
+    
+    if answer.lower() == "y" or answer.lower() == "yes":
+        data = load_chat(last_chat["path"])
+        if data is not None:
+            messages = [SYSTEM_MESSAGE] + data["messages"]
+            chat_file_path = last_chat["path"]
+            print(f"Continuing : {last_chat['title']} ({len(data['messages'])} messages)")
+    
+    
+def show_chats(chats):
+    chat_no = 1
+    for chat in chats:
+        title = chat["title"]
+        count = chat["count"]
+        updated = chat["updated"]
+        
+        print(f"{chat_no}. {title} - ({count} messages) - Last updated: {updated}")
+        chat_no += 1
     
 while True:
     
@@ -121,8 +150,50 @@ while True:
         break
     
     if user_input.lower() in ["exit", "quit", "bye", "goodbye"]:
-        break   
+        break 
     
+    command = user_input.strip().lower()
+    
+    if command == "/new":
+        messages = [SYSTEM_MESSAGE]
+        chat_file_path = None
+        print("Starting a new chat.THe one one is still saved")
+        continue
+    
+    if command == "/chats":
+        chats = list_chats()
+        if chats:
+            show_chats(chats)
+        else:
+            print("No chats found.")
+        continue
+    
+    if command == "/resume":
+        chats = list_chats()
+        if not chats:
+            print("No chat found")
+            continue
+        
+        show_chats(chats)
+        choice = input("Chat number to resume (Press Enter to cancel): ")
+        choice = choice.strip()
+        
+        if not choice.isdigit() or not (1 <= int(choice) <= len(chats)):
+            print("Invalid choice.")
+            continue
+        
+        chat_index = int(choice) - 1
+        selected_chat = chats[chat_index]
+        data = load_chat(selected_chat["path"])
+        if data is not None:
+            messages = [SYSTEM_MESSAGE] + data["messages"]
+            chat_file_path = selected_chat["path"]
+            print(f"Resuming chat: {selected_chat['title']} ({len(data['messages'])} messages)")
+        else:
+            print("Failed to load chat.")
+        continue
+        
+            
     messages.append({
         "role": "user",
         "content": user_input
@@ -136,6 +207,11 @@ while True:
         full_response , tool_calls = stream_chat(messages);
         
         if not tool_calls:
+            if full_response:
+                messages.append({
+                    "role": "assistant",
+                    "content": full_response
+                })
             break
         
         log(f"Step {step + 1}: model requested {len(tool_calls)} tool calls")
@@ -164,6 +240,8 @@ while True:
             "content": fallback
         })
         print("🤖 Assistant: " + fallback)
-        continue
-            
+    
+    # the system message is not persisted; it is re-added when a chat is loaded
+    chat_file_path = save_chat(chat_file_path, messages[1:])
+
 
